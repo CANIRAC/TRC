@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Premio al Mérito Restaurantero — CANIRAC Laguna</title>
+<meta name="description" content="Dinámica del Premio al Mérito Restaurantero de CANIRAC Laguna: registra la especialidad de tu restaurante y vota por tus favoritos.">
+<meta name="theme-color" content="#EE7623">
+<meta name="format-detection" content="telephone=no">
+<script>
+/* Mismo color y logo que el catálogo, aplicados antes de pintar la página */
+(function(){try{
+  var t=JSON.parse(localStorage.getItem("canirac_theme_v2")||"null"); if(!t) return;
+  var r=document.documentElement.style;
+  if(/^#[0-9a-f]{6}$/i.test(t.primary||"")){
+    r.setProperty("--primary",t.primary);
+    if(t.primaryD) r.setProperty("--primary-d",t.primaryD);
+    if(t.primaryL) r.setProperty("--primary-l",t.primaryL);
+    if(t.grad) r.setProperty("--grad",t.grad);
+    var m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=t.primary;
+  }
+  if(t.logoH>=40 && t.logoH<=220) r.setProperty("--logo-h",t.logoH+"px");
+  if(t.logoStyle==="original") r.setProperty("--logo-filter","none");
+}catch(e){}})();
+/* Esta página permite el modo demostración (?demo=1): datos solo en este navegador */
+window.CANIRAC_DEMO_OK = true;
+</script>
+<link rel="icon" href="logoapp.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Premios CANIRAC">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dinamica.css">
+</head>
+<body class="din-page">
+
+<div class="gate din" id="gate">
+  <!-- Lado del evento (naranja) -->
+  <div class="gate-side">
+    <div id="gateBrand"></div>
+    <div class="din-trophy" aria-hidden="true">🏆</div>
+    <p class="gate-tag" id="evNombre">Premio al Mérito Restaurantero</p>
+    <p class="din-edicion" id="evEdicion">Primera Edición</p>
+    <ul class="din-ev" id="evDatos"></ul>
+    <div class="splash-social" id="gateSocial"></div>
+  </div>
+
+  <div class="gate-main">
+    <div class="gate-card" id="card">
+      <div class="din-demo hidden" id="demoBar">Modo demostración · los datos se guardan solo en este navegador</div>
+
+      <!-- Verificando -->
+      <section class="gv" data-gv="checking">
+        <div class="gv-center">
+          <div class="spinner" style="margin:1rem auto"></div>
+          <p class="gv-sub">Cargando la dinámica…</p>
+        </div>
+      </section>
+
+      <!-- Entrar con Google -->
+      <section class="gv hidden" data-gv="login">
+        <h2>Participa en la dinámica</h2>
+        <p class="gv-sub">Registra la especialidad de tu restaurante y vota por tus favoritos. Exclusivo para restaurantes afiliados a CANIRAC Laguna.</p>
+        <ol class="steps">
+          <li><b>Entra con tu cuenta de Google.</b> Así verificamos que tu correo es real.</li>
+          <li><b>Escribe tu nombre y tu restaurante.</b></li>
+          <li><b>CANIRAC Laguna confirma tu acceso</b> desde su panel.</li>
+          <li><b>Responde la encuesta y vota.</b> Solo se puede responder <b>una vez</b>.</li>
+        </ol>
+        <div class="form-msg" id="loginMsg"></div>
+        <button type="button" class="gbtn" id="googleBtn"><span class="gic" data-g></span>Entrar con Google</button>
+        <form class="din-demo-login hidden" id="demoLogin" novalidate>
+          <p class="gv-sub"><b>Demostración:</b> escribe cualquier correo para simular la cuenta de Google.</p>
+          <div class="field"><label for="d-email">Correo de Google</label><input id="d-email" type="email" inputmode="email" placeholder="restaurante@gmail.com"></div>
+          <button class="btn-primary" type="submit">Entrar (demostración)</button>
+        </form>
+      </section>
+
+      <!-- Datos -->
+      <section class="gv hidden" data-gv="profile">
+        <h2>Tus datos</h2>
+        <p class="gv-sub">CANIRAC Laguna revisa estos datos para autorizar tu participación.</p>
+        <div class="acct-chip" id="acct"></div>
+        <div class="form-msg" id="profMsg"></div>
+        <form id="profForm" novalidate>
+          <div class="field"><label for="p-nombre">Nombre completo *</label><input id="p-nombre" autocomplete="name" maxlength="120" placeholder="Nombre y apellidos"></div>
+          <div class="field"><label for="p-rest">Restaurante *</label><input id="p-rest" autocomplete="organization" maxlength="120" placeholder="Nombre del restaurante (marca)"></div>
+          <div class="field"><label for="p-puesto">Puesto</label><input id="p-puesto" list="puestos" maxlength="80" placeholder="Ej: Propietario, Gerente…">
+            <datalist id="puestos"><option value="Propietario / Socio"><option value="Gerente general"><option value="Administrador"><option value="Chef / Jefe de cocina"></datalist>
+          </div>
+          <div class="field"><label for="p-tel">WhatsApp</label><input id="p-tel" type="tel" inputmode="tel" maxlength="20" placeholder="871 123 4567"></div>
+          <button class="btn-primary" id="profBtn" type="submit">Solicitar acceso</button>
+        </form>
+        <button type="button" class="link-btn center" data-logout>Usar otra cuenta</button>
+      </section>
+
+      <!-- En revisión -->
+      <section class="gv hidden" data-gv="pending">
+        <div class="gv-center">
+          <div class="gv-icon wait" data-ic="clock"></div>
+          <h2>Tu solicitud está en revisión</h2>
+          <p class="gv-sub">En cuanto CANIRAC Laguna confirme tu acceso, esta pantalla se abrirá sola y podrás responder. No necesitas recargar.</p>
+        </div>
+        <dl class="acc-summary" id="pendSummary"></dl>
+        <a class="btn-wa" id="pendWa" target="_blank" rel="noopener"></a>
+        <button type="button" class="link-btn center" data-logout>Cerrar sesión</button>
+      </section>
+
+      <!-- Denegado -->
+      <section class="gv hidden" data-gv="denied">
+        <div class="gv-center">
+          <div class="gv-icon no" data-ic="close"></div>
+          <h2>Acceso no autorizado</h2>
+          <p class="gv-sub">CANIRAC Laguna no autorizó tu participación con esta cuenta. Si crees que es un error, escríbenos.</p>
+        </div>
+        <a class="btn-wa" id="denWa" target="_blank" rel="noopener"></a>
+        <button type="button" class="link-btn center" data-logout>Cerrar sesión</button>
+      </section>
+
+      <!-- Inicio de la dinámica -->
+      <section class="gv hidden" data-gv="home">
+        <div class="din-hello">
+          <span class="acc-av" id="homeAv"></span>
+          <div><small>Hola,</small><b id="homeName"></b><span id="homeRest"></span></div>
+          <button type="button" class="din-out" data-logout title="Cerrar sesión" data-ic="logout"></button>
+        </div>
+        <div class="din-progress"><div class="din-bar"><span id="progBar"></span></div><small id="progTxt"></small></div>
+        <div class="din-tasks">
+          <article class="din-task" id="taskReg">
+            <div class="din-task-n">1</div>
+            <div class="din-task-b">
+              <b>Especialidad de tu restaurante</b>
+              <small>Elige la categoría en la que participa tu restaurante y confirma tu asistencia al evento.</small>
+              <span class="din-pill" id="regState"></span>
+            </div>
+            <button type="button" class="btn-primary din-go" id="regGo"></button>
+          </article>
+          <article class="din-task" id="taskVoto">
+            <div class="din-task-n">2</div>
+            <div class="din-task-b">
+              <b>Votaciones</b>
+              <small>Elige a tu favorito en cada una de las <span id="nCats">18</span> categorías. Solo se vota una vez por marca.</small>
+              <span class="din-pill" id="votoState"></span>
+            </div>
+            <button type="button" class="btn-primary din-go" id="votoGo"></button>
+          </article>
+        </div>
+        <div class="din-help">
+          <p>¿Te equivocaste en alguna respuesta? Pide a CANIRAC Laguna que la restablezca para volver a responder.</p>
+          <a class="btn-wa" id="errWa" target="_blank" rel="noopener"></a>
+        </div>
+      </section>
+
+      <!-- Formulario 1: especialidad -->
+      <section class="gv hidden" data-gv="registro">
+        <button type="button" class="din-back" data-home>← Volver</button>
+        <h2>Especialidad de tu restaurante</h2>
+        <p class="gv-sub">Con motivo del <b>Premio al Mérito Restaurantero</b>, elige la especialidad de tu restaurante: es la categoría en la que participarás.</p>
+        <div class="form-msg" id="regMsg"></div>
+        <form id="regForm" novalidate>
+          <div class="field"><label>Especialidad de tu restaurante * <small>(solo una opción)</small></label>
+            <div class="din-chips" id="espList" role="radiogroup"></div>
+          </div>
+          <div class="field"><label for="f-colab">Colaborador con más de 20 años de servicio <small>(opcional)</small></label>
+            <textarea id="f-colab" rows="2" maxlength="400" placeholder="Nombre y puesto"></textarea>
+          </div>
+          <div class="field"><label>¿Asistirán al evento? * <small id="cuotaTxt"></small></label>
+            <div class="din-seg" role="radiogroup">
+              <label><input type="radio" name="asist" value="si"><span>Sí, asistiremos</span></label>
+              <label><input type="radio" name="asist" value="no"><span>No asistiremos</span></label>
+            </div>
+          </div>
+          <div class="field" id="persRow"><label for="f-pers">Número de personas de tu restaurante *</label>
+            <div class="din-num"><button type="button" data-num="-1" aria-label="Menos">−</button><input id="f-pers" type="number" inputmode="numeric" min="0" max="50" value="1"><button type="button" data-num="1" aria-label="Más">+</button></div>
+            <small class="help" id="totalTxt"></small>
+          </div>
+          <p class="din-once">⚠️ Solo puedes enviar este formulario <b>una vez</b>. Revisa tus respuestas antes de enviar.</p>
+          <button class="btn-primary" id="regBtn" type="submit">Enviar mi registro</button>
+        </form>
+      </section>
+
+      <!-- Formulario 2: votaciones (una categoría por pantalla) -->
+      <section class="gv hidden" data-gv="voto">
+        <div class="din-vtop">
+          <button type="button" class="din-back" data-home>← Salir</button>
+          <small id="vCount"></small>
+        </div>
+        <div class="din-bar sm"><span id="vBar"></span></div>
+        <div id="vStep"></div>
+        <div class="din-vnav">
+          <button type="button" class="btn-soft" id="vPrev">Anterior</button>
+          <button type="button" class="btn-primary" id="vNext">Siguiente</button>
+        </div>
+      </section>
+
+      <!-- Revisión de votos -->
+      <section class="gv hidden" data-gv="revision">
+        <button type="button" class="din-back" id="revBack">← Cambiar votos</button>
+        <h2>Revisa tus votos</h2>
+        <p class="gv-sub">Toca una categoría para cambiar tu voto. Cuando envíes, <b>ya no se podrán cambiar</b>.</p>
+        <ul class="din-review" id="revList"></ul>
+        <div class="form-msg" id="votoMsg"></div>
+        <button type="button" class="btn-primary" id="votoBtn">Enviar mis votos</button>
+      </section>
+
+      <!-- Respuesta enviada -->
+      <section class="gv hidden" data-gv="hecho">
+        <div class="gv-center">
+          <div class="din-ok" aria-hidden="true">✓</div>
+          <h2 id="hechoTit">¡Gracias por participar!</h2>
+          <p class="gv-sub" id="hechoSub"></p>
+        </div>
+        <dl class="acc-summary din-resumen" id="hechoResumen"></dl>
+        <button type="button" class="btn-primary" data-home>Volver al inicio</button>
+        <a class="btn-wa din-wa-sm" id="hechoWa" target="_blank" rel="noopener"></a>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmación antes de enviar -->
+<div class="din-modal" id="cfBox" aria-hidden="true">
+  <div class="din-modal-box" role="dialog" aria-modal="true" aria-labelledby="cfTit">
+    <h3 id="cfTit">¿Enviar tus respuestas?</h3>
+    <p id="cfTxt">Solo se puede responder una vez. Después ya no podrás cambiarlas.</p>
+    <div class="din-modal-acts">
+      <button type="button" class="btn-soft" id="cfNo">Revisar otra vez</button>
+      <button type="button" class="btn-primary" id="cfSi">Sí, enviar</button>
+    </div>
+  </div>
+</div>
+
+<script src="pwa.js"></script>
+<script type="module" src="dinamica.js"></script>
+</body>
+</html>

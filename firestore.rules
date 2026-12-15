@@ -65,6 +65,54 @@ service cloud.firestore {
       allow update, delete: if esAdmin();
     }
 
+    // ===== DINÁMICA: Premio al Mérito Restaurantero (dinamica.html) =====
+    // Un registro por cuenta de Google (id = uid). Flujo:
+    // - La persona crea SU registro como "pendiente", sin respuestas.
+    // - Solo el administrador lo confirma o lo deniega.
+    // - Ya confirmada, la persona responde cada parte ("registro" y "voto")
+    //   UNA sola vez: solo puede escribirla si está vacía y si el admin la
+    //   tiene abierta. Para repetirla, el admin la "restablece" (la vacía).
+    function dinAbierto(parte) {
+      let c = /databases/$(database)/documents/dinamicaConfig/estado;
+      return !exists(c) || get(c).data.get(parte, true) == true;
+    }
+    function dinResponde(parte, abierto) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([parte])
+        && resource.data.get(parte, null) == null
+        && request.resource.data[parte] is map
+        && request.resource.data[parte].size() <= 30
+        && dinAbierto(abierto);
+    }
+    match /dinamica/{uid} {
+      allow read: if esAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && correoVerificado()
+        && request.resource.data.keys().hasOnly(["uid", "email", "nombre", "restaurante", "puesto", "telefono", "foto", "estado", "createdAt", "registro", "voto"])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.estado == "pendiente"
+        && request.resource.data.registro == null
+        && request.resource.data.voto == null
+        && texto(request.resource.data.nombre, 3, 120)
+        && texto(request.resource.data.restaurante, 2, 120)
+        && texto(request.resource.data.puesto, 0, 80)
+        && texto(request.resource.data.telefono, 0, 20)
+        && texto(request.resource.data.foto, 0, 600)
+        && request.resource.data.createdAt is number;
+      allow update: if esAdmin() || (
+        request.auth != null && request.auth.uid == uid
+        && resource.data.estado == "aprobado"
+        && (dinResponde("registro", "registro") || dinResponde("voto", "votacion"))
+      );
+      allow delete: if esAdmin();
+    }
+    // Apertura del registro y de la votación (la cambia el admin)
+    match /dinamicaConfig/{doc} {
+      allow read: if request.auth != null;
+      allow write: if esAdmin();
+    }
+
     // Solicitudes "¿Eres proveedor? Regístrate aquí" (desde el catálogo).
     // Las envía una persona con sesión. Solo el administrador las VE/BORRA.
     match /equipo/{doc} {

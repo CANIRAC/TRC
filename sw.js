@@ -3,11 +3,12 @@
      guardada. Así nunca se mezclan versiones viejas y nuevas de los archivos.
    - Imágenes y video: primero la copia guardada (más rápido), si no, la red.
    Sube el número de versión (CACHE) cuando cambies la lista de archivos. */
-const CACHE = "canirac-v19";
+const CACHE = "canirac-v20";
 const LIBS = "canirac-libs-v1"; // librerías de Firebase y tipografías (no cambian)
 const ASSETS = [
   "./", "index.html", "admin.html", "styles.css",
   "app.js", "ui.js", "config.js", "seed.js", "store.js", "pwa.js", "logo-tools.js",
+  "dinamica.html", "dinamica.js", "dinamica.css", "dinamica-data.js",
   "manifest.json", "admin-manifest.json", "logo.png", "logoapp.png",
   "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"
 ];

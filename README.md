@@ -41,6 +41,10 @@ admin-manifest.json Configuración de la app instalable del panel (PWA)
 sw.js              Service worker (funciona sin conexión)
 pwa.js             Registro de la PWA, botón "Instalar app" y bloqueo de zoom
 logo-tools.js      Editor de logos del slider: quitar fondo, varita, pincel, recorte
+dinamica.html      🏆 Dinámica: Premio al Mérito Restaurantero (registro + votación)
+dinamica.js        Lógica de la dinámica
+dinamica.css       Estilos de la dinámica
+dinamica-data.js   ⚙️ Datos del evento, especialidades, categorías y nominados
 modelos/u2netp.onnx IA para quitar fondos (se carga solo al usarla)
 videos/            Videos del mini curso y tráiler (MP4 + portada JPG)
 firestore.rules    Reglas de seguridad de la base de datos
@@ -139,6 +143,32 @@ Authentication → Settings → **Authorized domains → Add domain**: agrega
    `canirac@caniraclaguna.mx` (o el usuario `canirac`) y tu contraseña.
 
 ---
+
+## 🏆 Dinámica: Premio al Mérito Restaurantero (`dinamica.html`)
+Página aparte del catálogo de proveedores, con la misma imagen (colores, letras y logo). Junta los dos
+formularios de Google en uno solo:
+1. **Especialidad del restaurante** — elige su especialidad, colaborador con más de 20 años y si asistirá
+   a la ceremonia (con cuántas personas; calcula la cuota de recuperación).
+2. **Votación** — 18 categorías con sus nominados, una por pantalla, con buscador y revisión antes de enviar.
+
+**Cómo funciona el acceso**
+- Cada persona entra con **su cuenta de Google** y escribe su nombre, restaurante, puesto y WhatsApp.
+- Queda **pendiente** hasta que en el panel (pestaña **🏆 Dinámica**) le das **Confirmar acceso**
+  (o **Denegar acceso**). Su pantalla se actualiza sola.
+- Cada parte se responde **una sola vez**. Si se equivocó, toca **"Me equivoqué, quiero volver a responder"**,
+  que abre WhatsApp con el mensaje listo (su nombre, restaurante y cuenta de Google).
+- En el panel usas **Restablecer respuesta** (Especialidad, Votación o Todo) y la persona puede volver a contestar.
+- En el panel también: abrir/cerrar el registro y la votación, **resultados por categoría**, especialidades y
+  asistentes, aviso si **la misma marca votó dos veces** (en resultados cuenta solo el voto más reciente) y
+  **Exportar CSV**.
+
+**Modo demostración (para enseñarlo al cliente):** abre `dinamica.html?demo=1` y `admin.html?demo=1` en el
+mismo navegador (dos pestañas). Se entra con cualquier correo de prueba, sin Google ni contraseña, y los datos
+se guardan solo en ese navegador. Lo que confirmes o restablezcas en el panel se ve al instante en la otra pestaña.
+
+**Para usarlo de verdad:** publica las reglas nuevas de `firestore.rules` (colecciones `dinamica` y
+`dinamicaConfig`). Ellas garantizan en el servidor que nadie responda dos veces ni se apruebe solo.
+El evento, la fecha, la cuota, las especialidades y los nominados se cambian en `dinamica-data.js`.
 
 ## Videos: presentación y mini curso
 En la carpeta `videos/` hay 11 videos (MP4) con su portada (JPG):

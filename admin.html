@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Admin CANIRAC">
 <link rel="stylesheet" href="styles.css">
+<script>window.CANIRAC_DEMO_OK = true;</script>
 </head>
 <body class="admin-page">
 
@@ -64,6 +65,7 @@
     <nav class="atabs" aria-label="Secciones del panel">
       <button class="atab active" data-tab="prov">Proveedores</button>
       <button class="atab" data-tab="accesos">Autorizaciones de acceso <span class="b hidden" id="accBadge">0</span></button>
+      <button class="atab" data-tab="dinamica">🏆 Dinámica <span class="b hidden" id="dinBadge">0</span></button>
       <button class="atab" data-tab="cats">Categorías</button>
       <button class="atab" data-tab="notifs">Notificaciones</button>
       <button class="atab" data-tab="slider">Slider</button>
@@ -77,6 +79,37 @@
     <section class="apanel" id="p-curso">
       <div class="hint">Video de presentación (para mostrar el sistema a socios y restaurantes) y mini curso del panel en 5 videos cortos. Los videos para los usuarios del catálogo están en el menú ☰ del catálogo → <b>Tutoriales en video</b>.</div>
       <div class="curso-grid" id="cursoGrid"></div>
+    </section>
+
+    <!-- DINÁMICA: Premio al Mérito Restaurantero -->
+    <section class="apanel" id="p-dinamica">
+      <div class="hint">Personas que entran a la <b>dinámica del Premio al Mérito Restaurantero</b> (<a href="dinamica.html" target="_blank" rel="noopener">dinamica.html ↗</a>) con su cuenta de Google. <b>Confirmar acceso</b> les deja responder el registro de especialidad y la votación; <b>cada parte se responde una sola vez</b>. Si alguien se equivocó y te escribe por WhatsApp, usa <b>Restablecer respuesta</b> para que vuelva a contestar.</div>
+      <div class="din-adm-top">
+        <label class="din-sw"><input type="checkbox" id="dinCfgReg"><span></span><b>Registro de especialidad</b><small id="dinCfgRegTxt"></small></label>
+        <label class="din-sw"><input type="checkbox" id="dinCfgVoto"><span></span><b>Votación</b><small id="dinCfgVotoTxt"></small></label>
+        <a class="btn-soft" id="dinOpen" href="dinamica.html" target="_blank" rel="noopener">Abrir dinámica ↗</a>
+      </div>
+      <div class="din-stats" id="dinStats"></div>
+      <div class="acc-filters" id="dinViews">
+        <button class="acc-f active" data-dv="accesos">Accesos</button>
+        <button class="acc-f" data-dv="resultados">Resultados de la votación</button>
+        <button class="acc-f" data-dv="registros">Especialidades y asistencia</button>
+      </div>
+      <div id="dinV-accesos">
+        <div class="acc-filters din-sub" id="dinFilters">
+          <button class="acc-f active" data-f="pendiente">Pendientes <b id="dinN-pendiente">0</b></button>
+          <button class="acc-f" data-f="aprobado">Confirmados <b id="dinN-aprobado">0</b></button>
+          <button class="acc-f" data-f="denegado">Denegados <b id="dinN-denegado">0</b></button>
+          <button class="acc-f" data-f="todos">Todos <b id="dinN-todos">0</b></button>
+        </div>
+        <div class="atoolbar">
+          <div class="grow"><input id="dinSearch" type="search" placeholder="Buscar por nombre, correo o restaurante…"></div>
+          <button class="btn-soft" id="dinExport">Exportar CSV</button>
+        </div>
+        <div class="acc-list" id="dinList"></div>
+      </div>
+      <div id="dinV-resultados" hidden><div class="din-res" id="dinRes"></div></div>
+      <div id="dinV-registros" hidden><div id="dinRegs"></div></div>
     </section>
 
     <!-- AUTORIZACIONES DE ACCESO -->
@@ -416,6 +449,7 @@ import { ADMIN } from "./config.js";
 import { CATEGORIAS } from "./seed.js";
 import * as store from "./store.js";
 import * as LT from "./logo-tools.js";
+import { EVENTO, ESPECIALIDADES, CATEGORIAS_VOTO, normaliza } from "./dinamica-data.js";
 
 document.getElementById("loginBrand").innerHTML = brandHTML({ vertical:true });
 document.getElementById("adminBrand").innerHTML = brandHTML({ onDark:true });
@@ -487,6 +521,7 @@ async function showAdmin(){
   loader.set(88, "Cargando solicitudes…");
   await Promise.all([loadEq(), loadSite()]);
   watchAccesos();
+  watchDinamica();
   paintAdminPush();
   if(store.getMode()==="cloud") store.refreshAdminPushIfEnabled();
   loader.done("¡Listo!");
@@ -541,6 +576,203 @@ function openTab(name){
 document.querySelectorAll(".atab").forEach(t=>t.onclick=()=>openTab(t.dataset.tab));
 try{ const last=sessionStorage.getItem("canirac_admin_tab"); if(last && document.getElementById("p-"+last)) openTab(last); }catch(e){}
 document.addEventListener("keydown", e=>{ if(e.key==="Escape" && editor.classList.contains("open")) closeEditor(); });
+
+// ============================================================
+//  DINÁMICA (Premio al Mérito Restaurantero)
+// ============================================================
+let DINS=[], dinFilter="pendiente", dinView="accesos", dinFirst=true, dinKnown=new Set(), DIN_CFG={ registro:true, votacion:true };
+const DIN_EST = { pendiente:"Pendiente", aprobado:"Acceso confirmado", denegado:"Acceso denegado" };
+const pesos = n => "$"+Number(n||0).toLocaleString("es-MX");
+async function watchDinamica(){
+  try{
+    await store.dinWatchAll(list=>{
+      if(!dinFirst){
+        list.filter(r=>r.estado==="pendiente" && !dinKnown.has(r.id)).forEach(r=>toast("Nueva solicitud en la dinámica: "+(r.nombre||r.email),"",4500));
+      }
+      dinFirst=false; dinKnown=new Set(list.map(r=>r.id));
+      DINS=list; renderDinamica();
+    }, err=>{
+      document.getElementById("dinList").innerHTML = `<div class="acc-empty">No se pudo cargar la dinámica. Publica las reglas nuevas de Firestore (<b>firestore.rules</b>) y recarga.<br><small>${escapeHtml((err&&err.code)||"")}</small></div>`;
+    });
+    store.dinWatchConfig(c=>{ DIN_CFG=c; paintDinCfg(); });
+  }catch(e){ console.error(e); }
+}
+function paintDinCfg(){
+  const set=(id,on,txt)=>{ document.getElementById(id).checked=!!on; document.getElementById(id+"Txt").textContent = on ? "Abierto" : "Cerrado"; };
+  set("dinCfgReg", DIN_CFG.registro); set("dinCfgVoto", DIN_CFG.votacion);
+}
+["dinCfgReg","dinCfgVoto"].forEach(id=>document.getElementById(id).onchange=async e=>{
+  const cfg={ registro: document.getElementById("dinCfgReg").checked, votacion: document.getElementById("dinCfgVoto").checked };
+  try{ await store.dinSaveConfig(cfg); DIN_CFG=cfg; paintDinCfg(); toast((id==="dinCfgReg"?"Registro":"Votación")+(e.target.checked?" abierto":" cerrado")); }
+  catch(err){ console.error(err); toast("No se pudo guardar. ¿Publicaste las reglas nuevas?","err",5000); paintDinCfg(); }
+});
+// Restaurantes (marcas) que votaron más de una vez: posible voto repetido
+function dinDuplicados(){
+  const m=new Map();
+  DINS.filter(r=>r.voto).forEach(r=>{ const k=normaliza(r.restaurante); if(!k) return; m.set(k,(m.get(k)||0)+1); });
+  return new Set([...m].filter(([,n])=>n>1).map(([k])=>k));
+}
+function renderDinamica(){
+  const counts={ pendiente:0, aprobado:0, denegado:0, todos:DINS.length };
+  DINS.forEach(r=>{ if(counts[r.estado]!=null) counts[r.estado]++; });
+  Object.keys(counts).forEach(k=>{ const el=document.getElementById("dinN-"+k); if(el) el.textContent=counts[k]; });
+  const badge=document.getElementById("dinBadge");
+  if(counts.pendiente){ badge.textContent=counts.pendiente; badge.classList.remove("hidden"); } else badge.classList.add("hidden");
+  const regs=DINS.filter(r=>r.registro), votos=DINS.filter(r=>r.voto);
+  const asisten=regs.filter(r=>r.registro.asistencia), personas=asisten.reduce((s,r)=>s+(+r.registro.personas||0),0);
+  document.getElementById("dinStats").innerHTML=[
+    ["Solicitudes", DINS.length, `${counts.pendiente} pendiente${counts.pendiente===1?"":"s"}`],
+    ["Registros enviados", regs.length, `de ${counts.aprobado} confirmado${counts.aprobado===1?"":"s"}`],
+    ["Votos enviados", votos.length, `de ${counts.aprobado} confirmado${counts.aprobado===1?"":"s"}`],
+    ["Asistentes al evento", personas, `${asisten.length} restaurante${asisten.length===1?"":"s"} · ${pesos(personas*EVENTO.cuota)}`]
+  ].map(([t,n,s])=>`<div class="din-stat"><small>${t}</small><b>${n}</b><span>${s}</span></div>`).join("");
+  renderDinList(); renderDinRes(); renderDinRegs();
+}
+function dinParte(r, parte, nombre){
+  const v=r[parte];
+  return v ? `<span class="din-tag ok">${nombre} ✓ <small>${fdate(v.enviadoAt)}</small></span>` : `<span class="din-tag">${nombre}: sin responder</span>`;
+}
+function renderDinList(){
+  const q=document.getElementById("dinSearch").value.trim().toLowerCase();
+  const dups=dinDuplicados();
+  const list=DINS.filter(r=>(dinFilter==="todos"||r.estado===dinFilter) && (!q || [r.nombre,r.email,r.restaurante,r.puesto].join(" ").toLowerCase().includes(q)));
+  const box=document.getElementById("dinList");
+  if(!list.length){
+    const txt = q ? "Sin resultados para esa búsqueda." : ({pendiente:"No hay solicitudes pendientes. 🎉", aprobado:"Aún no has confirmado a nadie.", denegado:"No hay solicitudes denegadas.", todos:"Aún no ha entrado nadie a la dinámica."})[dinFilter];
+    box.innerHTML=`<div class="acc-empty">${txt}</div>`; return;
+  }
+  box.innerHTML=list.map(r=>{
+    const foto=safeUrl(r.foto), dup=r.voto && dups.has(normaliza(r.restaurante));
+    const resp = r.registro || r.voto;
+    return `<article class="acc-card st-${escapeHtml(r.estado)}">
+      <div class="acc-head">
+        <span class="acc-av">${foto?`<img src="${escapeHtml(foto)}" alt="" referrerpolicy="no-referrer">`:escapeHtml(initialsOf(r.nombre||r.email))}</span>
+        <div class="acc-id"><b>${escapeHtml(r.nombre||"—")}</b><a href="mailto:${escapeHtml(r.email)}">${escapeHtml(r.email)}</a></div>
+        <span class="acc-st ${escapeHtml(r.estado)}">${DIN_EST[r.estado]||escapeHtml(r.estado)}</span>
+      </div>
+      <dl class="acc-data">
+        <div><dt>Restaurante</dt><dd>${escapeHtml(r.restaurante||"—")}</dd></div>
+        <div><dt>Puesto</dt><dd>${escapeHtml(r.puesto||"—")}</dd></div>
+        <div><dt>WhatsApp</dt><dd>${r.telefono?`<a href="https://wa.me/52${escapeHtml(String(r.telefono).replace(/\D/g,"").slice(-10))}" target="_blank" rel="noopener">${escapeHtml(r.telefono)}</a>`:"—"}</dd></div>
+        <div><dt>Solicitud</dt><dd>${fdate(r.createdAt)}</dd></div>
+      </dl>
+      ${r.estado==="aprobado"?`<div class="din-tags">${dinParte(r,"registro","Especialidad")}${dinParte(r,"voto","Votación")}${r.reinicios?`<span class="din-tag warn">Restablecido ${r.reinicios} vez${r.reinicios===1?"":"es"}</span>`:""}${dup?`<span class="din-tag err" title="Otra cuenta del mismo restaurante también votó">⚠️ Misma marca votó más de una vez</span>`:""}</div>`:""}
+      ${resp?`<details class="din-det"><summary>Ver respuestas</summary>${dinRespHtml(r)}</details>`:""}
+      <div class="acc-foot">
+        ${resp?`<div class="din-reset"><select data-din-rsel="${escapeHtml(r.id)}" aria-label="Qué restablecer">
+            ${r.registro?`<option value="registro">Especialidad</option>`:""}${r.voto?`<option value="voto">Votación</option>`:""}${r.registro&&r.voto?`<option value="todo">Todo</option>`:""}
+          </select><button class="btn-soft" data-din-reset="${escapeHtml(r.id)}">↺ Restablecer respuesta</button></div>`:`<small class="acc-dec">${r.estado==="pendiente"?"Esperando tu decisión":r.estado==="aprobado"?"Aún no responde":"Sin acceso"}</small>`}
+        <div class="acc-acts">
+          ${r.estado!=="pendiente"?`<button class="icon-btn del" data-din-del="${escapeHtml(r.id)}" title="Eliminar registro (podrá volver a solicitar)">${ICONS.trash}</button>`:""}
+          <button class="btn-deny" data-din-deny="${escapeHtml(r.id)}" ${r.estado==="denegado"?"disabled":""}>Denegar acceso</button>
+          <button class="btn-ok" data-din-ok="${escapeHtml(r.id)}" ${r.estado==="aprobado"?"disabled":""}>Confirmar acceso</button>
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+  box.querySelectorAll("[data-din-ok]").forEach(b=>b.onclick=()=>dinDecide(b.dataset.dinOk,"aprobado",b));
+  box.querySelectorAll("[data-din-deny]").forEach(b=>b.onclick=()=>dinDecide(b.dataset.dinDeny,"denegado",b));
+  box.querySelectorAll("[data-din-del]").forEach(b=>b.onclick=()=>dinRemove(b.dataset.dinDel));
+  box.querySelectorAll("[data-din-reset]").forEach(b=>b.onclick=()=>dinResetAsk(b.dataset.dinReset, box.querySelector(`[data-din-rsel="${CSS.escape(b.dataset.dinReset)}"]`).value, b));
+}
+function dinRespHtml(r){
+  let h="";
+  if(r.registro){
+    const g=r.registro;
+    h+=`<h4>Especialidad</h4><dl class="acc-data">
+      <div><dt>Especialidad</dt><dd>${escapeHtml(g.especialidad||"—")}</dd></div>
+      <div><dt>Asistencia</dt><dd>${g.asistencia?`Sí · ${+g.personas||0} persona${(+g.personas)===1?"":"s"} · ${pesos((+g.personas||0)*EVENTO.cuota)}`:"No asistirán"}</dd></div>
+      <div style="grid-column:1/-1"><dt>Colaborador +20 años</dt><dd>${escapeHtml(g.colaborador20||"—")}</dd></div></dl>`;
+  }
+  if(r.voto){
+    h+=`<h4>Votos</h4><ul class="din-vlist">${CATEGORIAS_VOTO.map(c=>`<li><span>${c.emoji} ${escapeHtml(c.nombre)}</span><b>${escapeHtml(r.voto[c.id]||"—")}</b></li>`).join("")}</ul>`;
+  }
+  return h;
+}
+async function dinDecide(id, estado, btn){
+  const r=DINS.find(x=>x.id===id); if(!r) return;
+  if(estado==="denegado" && !confirm(`¿Denegar el acceso de ${r.nombre||r.email} a la dinámica?`)) return;
+  btn.disabled=true;
+  try{
+    await store.dinSetStatus(id, estado);
+    toast(estado==="aprobado" ? `Acceso confirmado: ${r.nombre||r.email}` : `Acceso denegado: ${r.nombre||r.email}`);
+    if(store.getMode()!=="cloud"){ DINS=DINS.map(x=>x.id===id?Object.assign({},x,{estado,decididoAt:Date.now()}):x); renderDinamica(); }
+  }catch(e){ console.error(e); toast("No se pudo guardar la decisión. ¿Publicaste las reglas nuevas?","err",5000); btn.disabled=false; }
+}
+async function dinResetAsk(id, parte, btn){
+  const r=DINS.find(x=>x.id===id); if(!r) return;
+  const que = parte==="registro" ? "su registro de especialidad" : parte==="voto" ? "su votación" : "su registro y su votación";
+  if(!confirm(`¿Restablecer ${que} de ${r.nombre||r.email} (${r.restaurante||""})?\n\nSe borran esas respuestas y podrá volver a contestarlas una vez más.`)) return;
+  btn.disabled=true;
+  try{
+    await store.dinReset(id, parte, r);
+    toast(`Respuesta restablecida: ${r.nombre||r.email} ya puede volver a responder`,"",4500);
+    if(store.getMode()!=="cloud"){
+      DINS=DINS.map(x=>{ if(x.id!==id) return x; const y=Object.assign({},x,{reinicios:(x.reinicios||0)+1}); if(parte!=="voto") y.registro=null; if(parte!=="registro") y.voto=null; return y; });
+      renderDinamica();
+    }
+  }catch(e){ console.error(e); toast("No se pudo restablecer. ¿Publicaste las reglas nuevas?","err",5000); btn.disabled=false; }
+}
+async function dinRemove(id){
+  const r=DINS.find(x=>x.id===id); if(!r) return;
+  if(!confirm(`¿Eliminar el registro de ${r.nombre||r.email}?\n\nSe borran su solicitud y sus respuestas. Si vuelve a entrar, aparecerá otra vez como pendiente.`)) return;
+  try{
+    await store.dinDelete(id); toast("Registro eliminado");
+    if(store.getMode()!=="cloud"){ DINS=DINS.filter(x=>x.id!==id); renderDinamica(); }
+  }catch(e){ console.error(e); toast("No se pudo eliminar","err"); }
+}
+// Resultados: conteo por categoría (sin contar votos repetidos de la misma marca: se toma el más reciente)
+function renderDinRes(){
+  const porMarca=new Map();
+  DINS.filter(r=>r.voto).sort((a,b)=>(a.voto.enviadoAt||0)-(b.voto.enviadoAt||0)).forEach(r=>porMarca.set(normaliza(r.restaurante)||r.id, r));
+  const validos=[...porMarca.values()], totalBruto=DINS.filter(r=>r.voto).length;
+  const box=document.getElementById("dinRes");
+  if(!validos.length){ box.innerHTML=`<div class="acc-empty">Aún no hay votos.</div>`; return; }
+  box.innerHTML=`<p class="din-res-note">${validos.length} voto${validos.length===1?"":"s"} válido${validos.length===1?"":"s"}${totalBruto>validos.length?` · ${totalBruto-validos.length===1?"se descartó 1 voto repetido":`se descartaron ${totalBruto-validos.length} votos repetidos`} de la misma marca (cuenta el más reciente)`:""}.</p>`+
+    CATEGORIAS_VOTO.map(c=>{
+      const n=new Map(); validos.forEach(r=>{ const v=r.voto[c.id]; if(v) n.set(v,(n.get(v)||0)+1); });
+      const top=[...n].sort((a,b)=>b[1]-a[1]), max=top.length?top[0][1]:1, tot=top.reduce((s,[,k])=>s+k,0);
+      return `<article class="din-rc"><h4><span>${c.emoji}</span>${escapeHtml(c.nombre)}<small>${tot} voto${tot===1?"":"s"}</small></h4>
+        ${top.length?`<ol>${top.slice(0,5).map(([nom,k],i)=>`<li class="${i===0?"win":""}"><div><b>${escapeHtml(nom)}</b><span>${k} · ${Math.round(k/tot*100)}%</span></div><i style="width:${Math.round(k/max*100)}%"></i></li>`).join("")}</ol>`:`<p class="din-res-note">Sin votos.</p>`}
+      </article>`;
+    }).join("");
+}
+function renderDinRegs(){
+  const regs=DINS.filter(r=>r.registro);
+  const box=document.getElementById("dinRegs");
+  if(!regs.length){ box.innerHTML=`<div class="acc-empty">Aún no hay registros de especialidad.</div>`; return; }
+  const porEsp=new Map(ESPECIALIDADES.map(e=>[e,[]]));
+  regs.forEach(r=>{ const e=r.registro.especialidad; if(!porEsp.has(e)) porEsp.set(e,[]); porEsp.get(e).push(r); });
+  box.innerHTML=`<div class="din-table-wrap"><table class="din-table"><thead><tr><th>Restaurante</th><th>Especialidad</th><th>Asistencia</th><th>Colaborador +20 años</th></tr></thead><tbody>
+    ${regs.map(r=>`<tr><td><b>${escapeHtml(r.restaurante)}</b><small>${escapeHtml(r.nombre)}</small></td><td>${escapeHtml(r.registro.especialidad)}</td><td>${r.registro.asistencia?`${+r.registro.personas||0} · ${pesos((+r.registro.personas||0)*EVENTO.cuota)}`:"No"}</td><td>${escapeHtml(r.registro.colaborador20||"—")}</td></tr>`).join("")}
+  </tbody></table></div>
+  <h4 class="din-h4">Restaurantes por especialidad</h4>
+  <div class="din-esp">${[...porEsp].filter(([,l])=>l.length).map(([e,l])=>`<div><b>${l.length}</b><span>${escapeHtml(e)}</span></div>`).join("")}</div>`;
+}
+document.querySelectorAll("#dinFilters .acc-f").forEach(b=>b.onclick=()=>{
+  dinFilter=b.dataset.f;
+  document.querySelectorAll("#dinFilters .acc-f").forEach(x=>x.classList.toggle("active", x===b));
+  renderDinList();
+});
+document.querySelectorAll("#dinViews .acc-f").forEach(b=>b.onclick=()=>{
+  dinView=b.dataset.dv;
+  document.querySelectorAll("#dinViews .acc-f").forEach(x=>x.classList.toggle("active", x===b));
+  ["accesos","resultados","registros"].forEach(v=>document.getElementById("dinV-"+v).hidden = v!==dinView);
+});
+document.getElementById("dinSearch").addEventListener("input", renderDinList);
+document.getElementById("dinExport").onclick=()=>{
+  const cols=["Nombre","Correo","Restaurante","Puesto","WhatsApp","Estado","Solicitud","Especialidad","Asiste","Personas","Colaborador +20 años","Registro enviado"].concat(CATEGORIAS_VOTO.map(c=>"Voto: "+c.nombre)).concat(["Votación enviada","Restablecimientos"]);
+  const q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
+  const f=ms=>ms?new Date(ms).toLocaleString("es-MX"):"";
+  const rows=DINS.map(r=>{
+    const g=r.registro||{}, v=r.voto||{};
+    return [r.nombre,r.email,r.restaurante,r.puesto,r.telefono,DIN_EST[r.estado]||r.estado,f(r.createdAt),g.especialidad,r.registro?(g.asistencia?"Sí":"No"):"",r.registro?(g.personas||0):"",g.colaborador20,f(g.enviadoAt)]
+      .concat(CATEGORIAS_VOTO.map(c=>v[c.id]||"")).concat([f(v.enviadoAt), r.reinicios||0]);
+  });
+  const csv="﻿"+[cols].concat(rows).map(r=>r.map(q).join(",")).join("\r\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`dinamica-premio-merito-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
 
 // ============================================================
 //  AUTORIZACIONES DE ACCESO (usuarios del catálogo)
@@ -643,9 +875,9 @@ async function removeAccess(id){
     if(store.getMode()!=="cloud"){ ACCS=ACCS.filter(x=>x.id!==id); renderAccesos(); }
   }catch(e){ console.error(e); toast("No se pudo eliminar","err"); }
 }
-document.querySelectorAll(".acc-f").forEach(b=>b.onclick=()=>{
+document.querySelectorAll("#accFilters .acc-f").forEach(b=>b.onclick=()=>{
   accFilter=b.dataset.f;
-  document.querySelectorAll(".acc-f").forEach(x=>x.classList.toggle("active", x===b));
+  document.querySelectorAll("#accFilters .acc-f").forEach(x=>x.classList.toggle("active", x===b));
   renderAccesos();
 });
 document.getElementById("accSearch").oninput=renderAccesos;

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Premio al Mérito Restaurantero — CANIRAC Laguna</title>
-<meta name="description" content="Dinámica del Premio al Mérito Restaurantero de CANIRAC Laguna: registra la especialidad de tu restaurante y vota por tus favoritos.">
+<title>Premios al Mérito Restaurantero 2° Edición — CANIRAC Laguna</title>
+<meta name="description" content="Dinámica de los Premios al Mérito Restaurantero de CANIRAC Laguna: registra la especialidad de tu restaurante y vota por tus favoritos.">
 <meta name="theme-color" content="#EE7623">
 <meta name="format-detection" content="telephone=no">
 <script>
@@ -41,15 +41,15 @@ window.CANIRAC_DEMO_OK = true;
   <div class="gate-side">
     <div id="gateBrand"></div>
     <div class="din-trophy" aria-hidden="true">🏆</div>
-    <p class="gate-tag" id="evNombre">Premio al Mérito Restaurantero</p>
-    <p class="din-edicion" id="evEdicion">Primera Edición</p>
+    <p class="gate-tag" id="evNombre">Premios al Mérito Restaurantero</p>
+    <p class="din-edicion" id="evEdicion">2° Edición</p>
     <ul class="din-ev" id="evDatos"></ul>
     <div class="splash-social" id="gateSocial"></div>
   </div>
 
   <div class="gate-main">
     <div class="gate-card" id="card">
-      <div class="din-demo hidden" id="demoBar">Modo demostración · los datos se guardan solo en este navegador</div>
+      <div class="din-demo hidden" id="demoBar">Modo demostración · los datos se guardan solo en este navegador y el tamaño de los nominados es de ejemplo</div>
 
       <!-- Verificando -->
       <section class="gv" data-gv="checking">
@@ -141,7 +141,7 @@ window.CANIRAC_DEMO_OK = true;
             <div class="din-task-n">2</div>
             <div class="din-task-b">
               <b>Votaciones</b>
-              <small>Elige a tu favorito en cada una de las <span id="nCats">18</span> categorías. Solo se vota una vez por marca.</small>
+              <small>Elige a tus favoritos, pequeño y grande, en <span id="nCats">21</span> categorías. Se permite un solo voto por marca.</small>
               <span class="din-pill" id="votoState"></span>
             </div>
             <button type="button" class="btn-primary din-go" id="votoGo"></button>
@@ -157,28 +157,51 @@ window.CANIRAC_DEMO_OK = true;
       <section class="gv hidden" data-gv="registro">
         <button type="button" class="din-back" data-home>← Volver</button>
         <h2>Especialidad de tu restaurante</h2>
-        <p class="gv-sub">Con motivo del <b>Premio al Mérito Restaurantero</b>, elige la especialidad de tu restaurante: es la categoría en la que participarás.</p>
+        <div class="din-intro">
+          <p class="lead">¡Estamos de regreso con la Segunda Edición de los Premios al Mérito Restaurantero CANIRAC Laguna!</p>
+          <p>Para dar inicio a esta edición, te invitamos a completar el siguiente formulario e indicar la especialidad de tu restaurante. Tu participación es fundamental para reconocer y dar visibilidad a la diversidad, el talento y la calidad que distinguen a nuestro sector restaurantero.</p>
+          <p>Hemos preparado algunos cambios para hacer de esta experiencia algo aún más especial. ¡Pronto te contaremos más!</p>
+          <p class="sub">¡Agradecemos tu participación!</p>
+        </div>
         <div class="form-msg" id="regMsg"></div>
         <form id="regForm" novalidate>
-          <div class="field"><label>Especialidad de tu restaurante * <small>(solo una opción)</small></label>
-            <div class="din-chips" id="espList" role="radiogroup"></div>
+          <div class="field"><span class="din-q" id="q1">1. Elige la especialidad de tu restaurante, categoría en la cual participarás * <small>(se acepta solo una opción)</small></span>
+            <div class="din-chips" id="espList" role="radiogroup" aria-labelledby="q1"></div>
           </div>
-          <div class="field"><label for="f-colab">Colaborador con más de 20 años de servicio <small>(opcional)</small></label>
+          <div class="field"><label class="din-q" for="f-colab">2. Si cuentas con algún colaborador que tenga más de 15 años de servicio en tu restaurante, ¡queremos reconocerlo! <small>(opcional)</small></label>
+            <p class="din-note">Escribe por favor su nombre y puesto. <b>Importante:</b> los colaboradores que ya fueron reconocidos en la edición anterior no podrán participar. (No se aceptan nombres de dueños, solo colaboradores; el acceso del colaborador al evento no tiene costo.)</p>
             <textarea id="f-colab" rows="2" maxlength="400" placeholder="Nombre y puesto"></textarea>
           </div>
-          <div class="field"><label>¿Asistirán al evento? * <small id="cuotaTxt"></small></label>
-            <div class="din-seg" role="radiogroup">
+          <div class="field"><span class="din-q" id="q3">3. Confirmación de asistencia al evento * <small id="cuotaTxt"></small></span>
+            <div class="din-seg" role="radiogroup" aria-labelledby="q3">
               <label><input type="radio" name="asist" value="si"><span>Sí, asistiremos</span></label>
               <label><input type="radio" name="asist" value="no"><span>No asistiremos</span></label>
             </div>
           </div>
-          <div class="field" id="persRow"><label for="f-pers">Número de personas de tu restaurante *</label>
+          <div class="field" id="persRow"><label for="f-pers">Número de personas de tu restaurante * <small>(sin contar al colaborador reconocido)</small></label>
             <div class="din-num"><button type="button" data-num="-1" aria-label="Menos">−</button><input id="f-pers" type="number" inputmode="numeric" min="0" max="50" value="1"><button type="button" data-num="1" aria-label="Más">+</button></div>
             <small class="help" id="totalTxt"></small>
           </div>
           <p class="din-once">⚠️ Solo puedes enviar este formulario <b>una vez</b>. Revisa tus respuestas antes de enviar.</p>
           <button class="btn-primary" id="regBtn" type="submit">Enviar mi registro</button>
         </form>
+      </section>
+
+      <!-- Introducción a las votaciones -->
+      <section class="gv hidden" data-gv="vintro">
+        <button type="button" class="din-back" data-home>← Volver</button>
+        <h2>Votaciones</h2>
+        <div class="din-intro">
+          <p class="lead">Bienvenido/a a las votaciones de los Premios al Mérito Restaurantero 2° Edición.</p>
+          <p class="sub">¡Llegó el momento de reconocer lo mejor de nuestra comunidad restaurantera!</p>
+          <p>Te invitamos a elegir a los restaurantes que consideras destacados por su sabor, creatividad, calidad y servicio. Cada voto representa una oportunidad para reconocer el esfuerzo y la pasión que hay detrás de cada negocio.</p>
+          <p class="sub">¡Este año tendremos una nueva dinámica!</p>
+          <p>En esta segunda edición, las votaciones permitirán elegir dos ganadores por categoría, considerando dos clasificaciones: <b>restaurantes pequeños</b> y <b>restaurantes grandes</b>. Con esta dinámica buscamos que los reconocimientos contemplen las distintas dimensiones de los negocios y den mayor representatividad a nuestro sector.</p>
+          <p>¡Participa y sé parte de este reconocimiento al talento gastronómico de nuestra región!</p>
+          <p><b>Importante:</b> Esta votación es exclusiva para restaurantes afiliados a CANIRAC Laguna y se permite emitir un solo voto por marca.</p>
+        </div>
+        <p class="din-once" id="vPronto">🗓️ Las votaciones abrirán pronto, en cuanto CANIRAC Laguna publique a los nominados de cada categoría.</p>
+        <button type="button" class="btn-primary" id="vStart">Comenzar a votar</button>
       </section>
 
       <!-- Formulario 2: votaciones (una categoría por pantalla) -->

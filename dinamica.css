@@ -1,5 +1,5 @@
 /* ============================================================
-   Dinámica — Premio al Mérito Restaurantero
+   Dinámica — Premios al Mérito Restaurantero
    Usa la base del catálogo (styles.css): colores, tipografías,
    tarjeta de acceso y botones. Aquí solo lo propio de la dinámica.
    ============================================================ */
@@ -126,5 +126,24 @@
 .din-find{width:100%;padding:.8em 1em;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);font-family:var(--f-body);font-size:16px;color:var(--ink);outline:none;transition:.2s}
 .din-find:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px rgba(238,118,35,.15)}
 @media (max-width:959px){
-  .gate.din.inside .din-ev,.gate.din.inside .gate-social,.gate.din.inside .din-trophy,.gate.din.inside .din-edicion{display:none}
+  .gate.din.inside .din-ev,.gate.din.inside .gate-social,.gate.din.inside .din-trophy{display:none}
 }
+
+/* Introducción de cada formulario */
+.din-intro{background:var(--soft);border-radius:16px;padding:1rem 1.1rem;margin:.8rem 0 1.3rem;color:var(--text);font-size:.92rem;line-height:1.5}
+.din-intro p{margin:0 0 .7rem}
+.din-intro p:last-child{margin-bottom:0}
+.din-intro .lead{font-family:var(--f-head);font-weight:700;color:var(--navy);font-size:1.05rem;line-height:1.35}
+.din-intro .sub{font-weight:700;color:var(--navy)}
+.din-q,.field label.din-q{display:block;font-size:1rem;font-weight:600;color:var(--navy);line-height:1.4;margin-bottom:.55rem}
+.din-q small{font-weight:500;color:var(--muted)}
+.din-note{margin:-.2rem 0 .65rem;color:var(--text);font-size:.86rem;line-height:1.45}
+/* Votación: un favorito por tamaño */
+.din-grupo{margin:0 0 1.3rem}
+.din-grupo h3{display:flex;align-items:center;gap:.5rem;font-family:var(--f-head);font-size:1.02rem;color:var(--navy);margin:0 0 .6rem}
+.din-grupo h3 em{margin-left:auto;font-style:normal;font-family:var(--f-body);font-size:.74rem;font-weight:700;padding:.22rem .6rem;border-radius:99px;background:#fff6e5;color:#a86700}
+.din-grupo.ok h3 em{background:#e8f8ee;color:#0a7d33}
+.din-cat h2 small{display:block;font-family:var(--f-body);font-weight:500;font-size:.82rem;margin-top:.15rem}
+.din-review b{white-space:normal}
+.din-review b+b{margin-top:.1rem}
+.din-review b i{font-style:normal;font-weight:500;color:var(--muted);font-size:.8rem}

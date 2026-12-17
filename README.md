@@ -41,7 +41,7 @@ admin-manifest.json Configuración de la app instalable del panel (PWA)
 sw.js              Service worker (funciona sin conexión)
 pwa.js             Registro de la PWA, botón "Instalar app" y bloqueo de zoom
 logo-tools.js      Editor de logos del slider: quitar fondo, varita, pincel, recorte
-dinamica.html      🏆 Dinámica: Premio al Mérito Restaurantero (registro + votación)
+dinamica.html      🏆 Dinámica: Premios al Mérito Restaurantero (registro + votación)
 dinamica.js        Lógica de la dinámica
 dinamica.css       Estilos de la dinámica
 dinamica-data.js   ⚙️ Datos del evento, especialidades, categorías y nominados
@@ -144,12 +144,20 @@ Authentication → Settings → **Authorized domains → Add domain**: agrega
 
 ---
 
-## 🏆 Dinámica: Premio al Mérito Restaurantero (`dinamica.html`)
+## 🏆 Dinámica: Premios al Mérito Restaurantero (`dinamica.html`)
 Página aparte del catálogo de proveedores, con la misma imagen (colores, letras y logo). Junta los dos
 formularios de Google en uno solo:
-1. **Especialidad del restaurante** — elige su especialidad, colaborador con más de 20 años y si asistirá
+1. **Especialidad del restaurante** — elige su especialidad, colaborador con más de 15 años y si asistirá
    a la ceremonia (con cuántas personas; calcula la cuota de recuperación).
-2. **Votación** — 18 categorías con sus nominados, una por pantalla, con buscador y revisión antes de enviar.
+2. **Votación** — 21 categorías. En cada una se elige un favorito **pequeño** y uno **grande** (dos ganadores por
+   categoría), con buscador y revisión antes de enviar.
+
+**Nominados (panel → 🏆 Dinámica → Nominados)**
+- Elige la categoría, marca cada restaurante como **Pequeño** o **Grande**, agrega o quita, y toca **Guardar nominados**.
+- **Traer registrados** agrega los restaurantes que eligieron esa categoría como especialidad.
+- La votación **se abre sola cuando todos los nominados tienen tamaño** (y el interruptor Votación está en Abierto).
+  Mientras tanto, la gente ve la introducción con el aviso "abrirán pronto".
+- Las listas iniciales son las de la edición anterior, repartidas en las categorías nuevas: hay que revisarlas.
 
 **Cómo funciona el acceso**
 - Cada persona entra con **su cuenta de Google** y escribe su nombre, restaurante, puesto y WhatsApp.
@@ -168,7 +176,7 @@ se guardan solo en ese navegador. Lo que confirmes o restablezcas en el panel se
 
 **Para usarlo de verdad:** publica las reglas nuevas de `firestore.rules` (colecciones `dinamica` y
 `dinamicaConfig`). Ellas garantizan en el servidor que nadie responda dos veces ni se apruebe solo.
-El evento, la fecha, la cuota, las especialidades y los nominados se cambian en `dinamica-data.js`.
+El evento, la fecha, la cuota y las categorías se cambian en `dinamica-data.js`; los nominados, en el panel.
 
 ## Videos: presentación y mini curso
 En la carpeta `videos/` hay 11 videos (MP4) con su portada (JPG):

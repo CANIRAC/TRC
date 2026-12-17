@@ -81,9 +81,9 @@
       <div class="curso-grid" id="cursoGrid"></div>
     </section>
 
-    <!-- DINÁMICA: Premio al Mérito Restaurantero -->
+    <!-- DINÁMICA: Premios al Mérito Restaurantero -->
     <section class="apanel" id="p-dinamica">
-      <div class="hint">Personas que entran a la <b>dinámica del Premio al Mérito Restaurantero</b> (<a href="dinamica.html" target="_blank" rel="noopener">dinamica.html ↗</a>) con su cuenta de Google. <b>Confirmar acceso</b> les deja responder el registro de especialidad y la votación; <b>cada parte se responde una sola vez</b>. Si alguien se equivocó y te escribe por WhatsApp, usa <b>Restablecer respuesta</b> para que vuelva a contestar.</div>
+      <div class="hint">Personas que entran a la <b>dinámica de los Premios al Mérito Restaurantero</b> (<a href="dinamica.html" target="_blank" rel="noopener">dinamica.html ↗</a>) con su cuenta de Google. <b>Confirmar acceso</b> les deja responder el registro de especialidad y la votación; <b>cada parte se responde una sola vez</b>. Si alguien se equivocó y te escribe por WhatsApp, usa <b>Restablecer respuesta</b> para que vuelva a contestar.</div>
       <div class="din-adm-top">
         <label class="din-sw"><input type="checkbox" id="dinCfgReg"><span></span><b>Registro de especialidad</b><small id="dinCfgRegTxt"></small></label>
         <label class="din-sw"><input type="checkbox" id="dinCfgVoto"><span></span><b>Votación</b><small id="dinCfgVotoTxt"></small></label>
@@ -92,6 +92,7 @@
       <div class="din-stats" id="dinStats"></div>
       <div class="acc-filters" id="dinViews">
         <button class="acc-f active" data-dv="accesos">Accesos</button>
+        <button class="acc-f" data-dv="nominados">Nominados <b id="dinNomN">0</b></button>
         <button class="acc-f" data-dv="resultados">Resultados de la votación</button>
         <button class="acc-f" data-dv="registros">Especialidades y asistencia</button>
       </div>
@@ -107,6 +108,21 @@
           <button class="btn-soft" id="dinExport">Exportar CSV</button>
         </div>
         <div class="acc-list" id="dinList"></div>
+      </div>
+      <div id="dinV-nominados" hidden>
+        <div class="din-nom-st" id="dinNomSt"></div>
+        <div class="din-nom-bar">
+          <select id="dinNomCat" aria-label="Categoría"></select>
+          <button class="btn-soft" id="dinNomReg" title="Agrega a esta categoría los restaurantes que la eligieron como especialidad">＋ Traer registrados</button>
+          <button class="btn-soft" id="dinNomVaciar">Vaciar categoría</button>
+        </div>
+        <ul class="din-nom-list" id="dinNomList"></ul>
+        <div class="din-nom-add">
+          <label for="dinNomTxt">Agregar nominados <small>(uno por renglón)</small></label>
+          <textarea id="dinNomTxt" rows="3" placeholder="Nombre del restaurante"></textarea>
+          <div><button class="btn-blue" data-nom-add="p">Agregar como pequeño</button><button class="btn-blue" data-nom-add="g">Agregar como grande</button></div>
+        </div>
+        <div class="din-nom-save"><small id="dinNomDirty"></small><button class="btn-soft" id="dinNomUndo">Descartar</button><button class="btn-blue" id="dinNomSave">Guardar nominados</button></div>
       </div>
       <div id="dinV-resultados" hidden><div class="din-res" id="dinRes"></div></div>
       <div id="dinV-registros" hidden><div id="dinRegs"></div></div>
@@ -449,7 +465,7 @@ import { ADMIN } from "./config.js";
 import { CATEGORIAS } from "./seed.js";
 import * as store from "./store.js";
 import * as LT from "./logo-tools.js";
-import { EVENTO, ESPECIALIDADES, CATEGORIAS_VOTO, normaliza } from "./dinamica-data.js";
+import { EVENTO, ESPECIALIDADES, CATEGORIAS_VOTO, TAMANOS, nombreLargo, normaliza, nominadosDe, estadoNominados, votoDe, votoAnterior } from "./dinamica-data.js";
 
 document.getElementById("loginBrand").innerHTML = brandHTML({ vertical:true });
 document.getElementById("adminBrand").innerHTML = brandHTML({ onDark:true });
@@ -578,7 +594,7 @@ try{ const last=sessionStorage.getItem("canirac_admin_tab"); if(last && document
 document.addEventListener("keydown", e=>{ if(e.key==="Escape" && editor.classList.contains("open")) closeEditor(); });
 
 // ============================================================
-//  DINÁMICA (Premio al Mérito Restaurantero)
+//  DINÁMICA (Premios al Mérito Restaurantero)
 // ============================================================
 let DINS=[], dinFilter="pendiente", dinView="accesos", dinFirst=true, dinKnown=new Set(), DIN_CFG={ registro:true, votacion:true };
 const DIN_EST = { pendiente:"Pendiente", aprobado:"Acceso confirmado", denegado:"Acceso denegado" };
@@ -595,17 +611,76 @@ async function watchDinamica(){
       document.getElementById("dinList").innerHTML = `<div class="acc-empty">No se pudo cargar la dinámica. Publica las reglas nuevas de Firestore (<b>firestore.rules</b>) y recarga.<br><small>${escapeHtml((err&&err.code)||"")}</small></div>`;
     });
     store.dinWatchConfig(c=>{ DIN_CFG=c; paintDinCfg(); });
+    store.dinWatchNominados(raw=>{ nomGuardado=raw; if(nomDirty) return; NOMS=nominadosDe(raw, store.getMode()!=="cloud"); renderNominados(); paintDinCfg(); });
   }catch(e){ console.error(e); }
 }
 function paintDinCfg(){
   const set=(id,on,txt)=>{ document.getElementById(id).checked=!!on; document.getElementById(id+"Txt").textContent = on ? "Abierto" : "Cerrado"; };
   set("dinCfgReg", DIN_CFG.registro); set("dinCfgVoto", DIN_CFG.votacion);
+  const e=estadoNominados(nominadosDe(nomGuardado, store.getMode()!=="cloud"));
+  if(DIN_CFG.votacion && !e.listo) document.getElementById("dinCfgVotoTxt").textContent = "En espera: faltan nominados por clasificar";
 }
 ["dinCfgReg","dinCfgVoto"].forEach(id=>document.getElementById(id).onchange=async e=>{
   const cfg={ registro: document.getElementById("dinCfgReg").checked, votacion: document.getElementById("dinCfgVoto").checked };
   try{ await store.dinSaveConfig(cfg); DIN_CFG=cfg; paintDinCfg(); toast((id==="dinCfgReg"?"Registro":"Votación")+(e.target.checked?" abierto":" cerrado")); }
   catch(err){ console.error(err); toast("No se pudo guardar. ¿Publicaste las reglas nuevas?","err",5000); paintDinCfg(); }
 });
+// ---------- Nominados por categoría (pequeños / grandes) ----------
+// Se editan en memoria y se guardan juntos con «Guardar nominados».
+let NOMS=nominadosDe(null,false), nomGuardado=null, nomDirty=false, nomCat=CATEGORIAS_VOTO[0].id;
+function nomCambio(){ nomDirty=true; renderNominados(); }
+function renderNominados(){
+  const e=estadoNominados(NOMS), st=document.getElementById("dinNomSt");
+  document.getElementById("dinNomN").textContent=e.total;
+  st.classList.toggle("ok", e.listo && !nomDirty);
+  st.innerHTML = !e.total ? "Aún no hay nominados. Agrégalos por categoría."
+    : e.faltan ? `<b>Faltan ${e.faltan} de ${e.total} nominados por clasificar.</b> Marca cada uno como pequeño o grande. La votación se abre cuando todos tengan tamaño; mientras tanto, las personas ven «abrirán pronto».${nomGuardado?"":" Esta lista viene de la edición anterior: quita a quien no participe."}`
+    : nomDirty ? `<b>Todos clasificados.</b> Guarda para ${DIN_CFG.votacion?"abrir la votación":"publicar la lista"}.`
+    : DIN_CFG.votacion ? "<b>Lista completa:</b> la votación está abierta." : "<b>Lista completa.</b> Abre la votación con el interruptor de arriba cuando quieras empezar.";
+  const sel=document.getElementById("dinNomCat");
+  sel.innerHTML=CATEGORIAS_VOTO.map((c,i)=>{ const l=NOMS[c.id], f=l.filter(x=>!x.t).length; return `<option value="${c.id}">${i+1}. ${escapeHtml(c.nombre)} — ${l.length}${f?` (${f} sin tamaño)`:l.length?" ✓":""}</option>`; }).join("");
+  sel.value=nomCat;
+  const list=NOMS[nomCat], ul=document.getElementById("dinNomList");
+  ul.innerHTML=list.length ? list.map((x,i)=>`<li class="${x.t?"":"falta"}"><b>${escapeHtml(x.n)}</b><span class="din-tam">${TAMANOS.map(t=>`<button type="button" class="${x.t===t.id?"on":""}" data-i="${i}" data-t="${t.id}" aria-pressed="${x.t===t.id}">${t.corto}</button>`).join("")}</span><button type="button" class="icon-btn del" data-nom-del="${i}" title="Quitar de esta categoría">${ICONS.trash}</button></li>`).join("") : `<li class="vacio">Sin nominados: esta categoría no aparecerá en la votación.</li>`;
+  ul.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{ list[+b.dataset.i].t=b.dataset.t; nomCambio(); });
+  ul.querySelectorAll("[data-nom-del]").forEach(b=>b.onclick=()=>{ list.splice(+b.dataset.nomDel,1); nomCambio(); });
+  document.getElementById("dinNomDirty").textContent=nomDirty?"Cambios sin guardar":"";
+  document.getElementById("dinNomSave").disabled=!nomDirty;
+  document.getElementById("dinNomUndo").hidden=!nomDirty;
+}
+function nomAgrega(nombres,t){
+  const ya=new Set(NOMS[nomCat].map(x=>normaliza(x.n))); let n=0;
+  nombres.map(s=>(s||"").trim().slice(0,120)).filter(Boolean).forEach(s=>{ const k=normaliza(s); if(!k||ya.has(k)) return; ya.add(k); NOMS[nomCat].push({n:s,t}); n++; });
+  if(n) nomCambio();
+  return n;
+}
+document.getElementById("dinNomCat").onchange=e=>{ nomCat=e.target.value; renderNominados(); };
+document.querySelectorAll("[data-nom-add]").forEach(b=>b.onclick=()=>{
+  const ta=document.getElementById("dinNomTxt"); if(!ta.value.trim()){ ta.focus(); return; }
+  const n=nomAgrega(ta.value.split("\n"), b.dataset.nomAdd);
+  ta.value=""; toast(n?`${n} nominado${n===1?"":"s"} agregado${n===1?"":"s"}`:"Ya estaban en la lista");
+});
+document.getElementById("dinNomReg").onclick=()=>{
+  const c=CATEGORIAS_VOTO.find(x=>x.id===nomCat), esp=nombreLargo(c);
+  const n=nomAgrega(DINS.filter(r=>r.estado==="aprobado" && r.registro && r.registro.especialidad===esp).map(r=>r.restaurante), "");
+  toast(n?`${n} restaurante${n===1?"":"s"} agregado${n===1?"":"s"}: marca su tamaño`:"No hay registrados nuevos en esta categoría");
+};
+document.getElementById("dinNomVaciar").onclick=()=>{
+  const c=CATEGORIAS_VOTO.find(x=>x.id===nomCat);
+  if(!NOMS[nomCat].length || !confirm(`¿Quitar a los ${NOMS[nomCat].length} nominados de ${c.nombre}?\n\nNo se aplica hasta que toques «Guardar nominados».`)) return;
+  NOMS[nomCat]=[]; nomCambio();
+};
+document.getElementById("dinNomUndo").onclick=()=>{ nomDirty=false; NOMS=nominadosDe(nomGuardado, store.getMode()!=="cloud"); renderNominados(); };
+document.getElementById("dinNomSave").onclick=async()=>{
+  const b=document.getElementById("dinNomSave"); b.disabled=true;
+  const cats=JSON.parse(JSON.stringify(NOMS));
+  try{
+    nomDirty=false; await store.dinSaveNominados(cats); nomGuardado={cats};
+    renderNominados(); paintDinCfg();
+    const e=estadoNominados(NOMS); toast(e.faltan?`Guardado. Faltan ${e.faltan} por clasificar`:"Nominados guardados ✓");
+  }catch(err){ console.error(err); nomDirty=true; renderNominados(); toast("No se pudieron guardar los nominados","err",5000); }
+};
+window.addEventListener("beforeunload",e=>{ if(nomDirty) e.preventDefault(); });
 // Restaurantes (marcas) que votaron más de una vez: posible voto repetido
 function dinDuplicados(){
   const m=new Map();
@@ -656,7 +731,7 @@ function renderDinList(){
         <div><dt>WhatsApp</dt><dd>${r.telefono?`<a href="https://wa.me/52${escapeHtml(String(r.telefono).replace(/\D/g,"").slice(-10))}" target="_blank" rel="noopener">${escapeHtml(r.telefono)}</a>`:"—"}</dd></div>
         <div><dt>Solicitud</dt><dd>${fdate(r.createdAt)}</dd></div>
       </dl>
-      ${r.estado==="aprobado"?`<div class="din-tags">${dinParte(r,"registro","Especialidad")}${dinParte(r,"voto","Votación")}${r.reinicios?`<span class="din-tag warn">Restablecido ${r.reinicios} vez${r.reinicios===1?"":"es"}</span>`:""}${dup?`<span class="din-tag err" title="Otra cuenta del mismo restaurante también votó">⚠️ Misma marca votó más de una vez</span>`:""}</div>`:""}
+      ${r.estado==="aprobado"?`<div class="din-tags">${dinParte(r,"registro","Especialidad")}${dinParte(r,"voto","Votación")}${r.reinicios?`<span class="din-tag warn">Restablecido ${r.reinicios} vez${r.reinicios===1?"":"es"}</span>`:""}${dup?`<span class="din-tag err" title="Otra cuenta del mismo restaurante también votó">⚠️ Misma marca votó más de una vez</span>`:""}${votoAnterior(r.voto)?`<span class="din-tag err" title="Restablece su votación para que vote con las categorías nuevas">⚠️ Votó con las categorías anteriores: no cuenta</span>`:""}</div>`:""}
       ${resp?`<details class="din-det"><summary>Ver respuestas</summary>${dinRespHtml(r)}</details>`:""}
       <div class="acc-foot">
         ${resp?`<div class="din-reset"><select data-din-rsel="${escapeHtml(r.id)}" aria-label="Qué restablecer">
@@ -682,10 +757,11 @@ function dinRespHtml(r){
     h+=`<h4>Especialidad</h4><dl class="acc-data">
       <div><dt>Especialidad</dt><dd>${escapeHtml(g.especialidad||"—")}</dd></div>
       <div><dt>Asistencia</dt><dd>${g.asistencia?`Sí · ${+g.personas||0} persona${(+g.personas)===1?"":"s"} · ${pesos((+g.personas||0)*EVENTO.cuota)}`:"No asistirán"}</dd></div>
-      <div style="grid-column:1/-1"><dt>Colaborador +20 años</dt><dd>${escapeHtml(g.colaborador20||"—")}</dd></div></dl>`;
+      <div style="grid-column:1/-1"><dt>Colaborador +15 años</dt><dd>${escapeHtml(g.colaborador||g.colaborador20||"—")}</dd></div></dl>`;
   }
   if(r.voto){
-    h+=`<h4>Votos</h4><ul class="din-vlist">${CATEGORIAS_VOTO.map(c=>`<li><span>${c.emoji} ${escapeHtml(c.nombre)}</span><b>${escapeHtml(r.voto[c.id]||"—")}</b></li>`).join("")}</ul>`;
+    h+=`<h4>Votos</h4><ul class="din-vlist">${votoAnterior(r.voto) ? "<li><span>Votó con las categorías anteriores. Restablece su votación para que vuelva a votar.</span></li>"
+      : CATEGORIAS_VOTO.filter(c=>r.voto[c.id]).map(c=>`<li><span>${c.emoji} ${escapeHtml(c.nombre)}</span><b>${TAMANOS.map(t=>votoDe(r.voto,c.id,t.id)).map((v,i)=>v?`${escapeHtml(v)} <small>(${TAMANOS[i].corto.toLowerCase()})</small>`:"").filter(Boolean).join("<br>")}</b></li>`).join("")}</ul>`;
   }
   return h;
 }
@@ -721,20 +797,24 @@ async function dinRemove(id){
     if(store.getMode()!=="cloud"){ DINS=DINS.filter(x=>x.id!==id); renderDinamica(); }
   }catch(e){ console.error(e); toast("No se pudo eliminar","err"); }
 }
-// Resultados: conteo por categoría (sin contar votos repetidos de la misma marca: se toma el más reciente)
+// Resultados: dos ganadores por categoría, pequeño y grande (un voto por marca: cuenta el más reciente)
 function renderDinRes(){
+  const conVoto=DINS.filter(r=>r.voto && !votoAnterior(r.voto)), viejos=DINS.filter(r=>votoAnterior(r.voto)).length;
   const porMarca=new Map();
-  DINS.filter(r=>r.voto).sort((a,b)=>(a.voto.enviadoAt||0)-(b.voto.enviadoAt||0)).forEach(r=>porMarca.set(normaliza(r.restaurante)||r.id, r));
-  const validos=[...porMarca.values()], totalBruto=DINS.filter(r=>r.voto).length;
+  conVoto.slice().sort((a,b)=>(a.voto.enviadoAt||0)-(b.voto.enviadoAt||0)).forEach(r=>porMarca.set(normaliza(r.restaurante)||r.id, r));
+  const validos=[...porMarca.values()], rep=conVoto.length-validos.length;
   const box=document.getElementById("dinRes");
-  if(!validos.length){ box.innerHTML=`<div class="acc-empty">Aún no hay votos.</div>`; return; }
-  box.innerHTML=`<p class="din-res-note">${validos.length} voto${validos.length===1?"":"s"} válido${validos.length===1?"":"s"}${totalBruto>validos.length?` · ${totalBruto-validos.length===1?"se descartó 1 voto repetido":`se descartaron ${totalBruto-validos.length} votos repetidos`} de la misma marca (cuenta el más reciente)`:""}.</p>`+
+  const notaViejos=viejos?` · ${viejos} con las categorías anteriores no cuenta${viejos===1?"":"n"}: restablece su votación`:"";
+  if(!validos.length){ box.innerHTML=`<div class="acc-empty">Aún no hay votos${notaViejos}.</div>`; return; }
+  box.innerHTML=`<p class="din-res-note">${validos.length} voto${validos.length===1?"":"s"} válido${validos.length===1?"":"s"}${rep?` · ${rep===1?"se descartó 1 voto repetido":`se descartaron ${rep} votos repetidos`} de la misma marca (cuenta el más reciente)`:""}${notaViejos}.</p>`+
     CATEGORIAS_VOTO.map(c=>{
-      const n=new Map(); validos.forEach(r=>{ const v=r.voto[c.id]; if(v) n.set(v,(n.get(v)||0)+1); });
-      const top=[...n].sort((a,b)=>b[1]-a[1]), max=top.length?top[0][1]:1, tot=top.reduce((s,[,k])=>s+k,0);
-      return `<article class="din-rc"><h4><span>${c.emoji}</span>${escapeHtml(c.nombre)}<small>${tot} voto${tot===1?"":"s"}</small></h4>
-        ${top.length?`<ol>${top.slice(0,5).map(([nom,k],i)=>`<li class="${i===0?"win":""}"><div><b>${escapeHtml(nom)}</b><span>${k} · ${Math.round(k/tot*100)}%</span></div><i style="width:${Math.round(k/max*100)}%"></i></li>`).join("")}</ol>`:`<p class="din-res-note">Sin votos.</p>`}
-      </article>`;
+      const bloques=TAMANOS.map(t=>{
+        const n=new Map(); validos.forEach(r=>{ const v=votoDe(r.voto,c.id,t.id); if(v) n.set(v,(n.get(v)||0)+1); });
+        const top=[...n].sort((a,b)=>b[1]-a[1]); if(!top.length) return "";
+        const max=top[0][1], tot=top.reduce((s,[,k])=>s+k,0);
+        return `<h5>${escapeHtml(t.nombre)} · ${tot} voto${tot===1?"":"s"}</h5><ol>${top.slice(0,5).map(([nom,k])=>`<li class="${k===max?"win":""}"><div><b>${escapeHtml(nom)}</b><span>${k} · ${Math.round(k/tot*100)}%</span></div><i style="width:${Math.round(k/max*100)}%"></i></li>`).join("")}</ol>`;
+      }).join("");
+      return bloques ? `<article class="din-rc"><h4><span>${c.emoji}</span>${escapeHtml(c.nombre)}</h4>${bloques}</article>` : "";
     }).join("");
 }
 function renderDinRegs(){
@@ -743,8 +823,8 @@ function renderDinRegs(){
   if(!regs.length){ box.innerHTML=`<div class="acc-empty">Aún no hay registros de especialidad.</div>`; return; }
   const porEsp=new Map(ESPECIALIDADES.map(e=>[e,[]]));
   regs.forEach(r=>{ const e=r.registro.especialidad; if(!porEsp.has(e)) porEsp.set(e,[]); porEsp.get(e).push(r); });
-  box.innerHTML=`<div class="din-table-wrap"><table class="din-table"><thead><tr><th>Restaurante</th><th>Especialidad</th><th>Asistencia</th><th>Colaborador +20 años</th></tr></thead><tbody>
-    ${regs.map(r=>`<tr><td><b>${escapeHtml(r.restaurante)}</b><small>${escapeHtml(r.nombre)}</small></td><td>${escapeHtml(r.registro.especialidad)}</td><td>${r.registro.asistencia?`${+r.registro.personas||0} · ${pesos((+r.registro.personas||0)*EVENTO.cuota)}`:"No"}</td><td>${escapeHtml(r.registro.colaborador20||"—")}</td></tr>`).join("")}
+  box.innerHTML=`<div class="din-table-wrap"><table class="din-table"><thead><tr><th>Restaurante</th><th>Especialidad</th><th>Asistencia</th><th>Colaborador +15 años</th></tr></thead><tbody>
+    ${regs.map(r=>`<tr><td><b>${escapeHtml(r.restaurante)}</b><small>${escapeHtml(r.nombre)}</small></td><td>${escapeHtml(r.registro.especialidad)}</td><td>${r.registro.asistencia?`${+r.registro.personas||0} · ${pesos((+r.registro.personas||0)*EVENTO.cuota)}`:"No"}</td><td>${escapeHtml(r.registro.colaborador||r.registro.colaborador20||"—")}</td></tr>`).join("")}
   </tbody></table></div>
   <h4 class="din-h4">Restaurantes por especialidad</h4>
   <div class="din-esp">${[...porEsp].filter(([,l])=>l.length).map(([e,l])=>`<div><b>${l.length}</b><span>${escapeHtml(e)}</span></div>`).join("")}</div>`;
@@ -757,17 +837,17 @@ document.querySelectorAll("#dinFilters .acc-f").forEach(b=>b.onclick=()=>{
 document.querySelectorAll("#dinViews .acc-f").forEach(b=>b.onclick=()=>{
   dinView=b.dataset.dv;
   document.querySelectorAll("#dinViews .acc-f").forEach(x=>x.classList.toggle("active", x===b));
-  ["accesos","resultados","registros"].forEach(v=>document.getElementById("dinV-"+v).hidden = v!==dinView);
+  ["accesos","nominados","resultados","registros"].forEach(v=>document.getElementById("dinV-"+v).hidden = v!==dinView);
 });
 document.getElementById("dinSearch").addEventListener("input", renderDinList);
 document.getElementById("dinExport").onclick=()=>{
-  const cols=["Nombre","Correo","Restaurante","Puesto","WhatsApp","Estado","Solicitud","Especialidad","Asiste","Personas","Colaborador +20 años","Registro enviado"].concat(CATEGORIAS_VOTO.map(c=>"Voto: "+c.nombre)).concat(["Votación enviada","Restablecimientos"]);
+  const cols=["Nombre","Correo","Restaurante","Puesto","WhatsApp","Estado","Solicitud","Especialidad","Asiste","Personas","Colaborador +15 años","Registro enviado"].concat(CATEGORIAS_VOTO.flatMap(c=>TAMANOS.map(t=>`Voto: ${c.nombre} (${t.corto.toLowerCase()})`))).concat(["Votación enviada","Restablecimientos"]);
   const q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
   const f=ms=>ms?new Date(ms).toLocaleString("es-MX"):"";
   const rows=DINS.map(r=>{
     const g=r.registro||{}, v=r.voto||{};
-    return [r.nombre,r.email,r.restaurante,r.puesto,r.telefono,DIN_EST[r.estado]||r.estado,f(r.createdAt),g.especialidad,r.registro?(g.asistencia?"Sí":"No"):"",r.registro?(g.personas||0):"",g.colaborador20,f(g.enviadoAt)]
-      .concat(CATEGORIAS_VOTO.map(c=>v[c.id]||"")).concat([f(v.enviadoAt), r.reinicios||0]);
+    return [r.nombre,r.email,r.restaurante,r.puesto,r.telefono,DIN_EST[r.estado]||r.estado,f(r.createdAt),g.especialidad,r.registro?(g.asistencia?"Sí":"No"):"",r.registro?(g.personas||0):"",g.colaborador||g.colaborador20,f(g.enviadoAt)]
+      .concat(CATEGORIAS_VOTO.flatMap(c=>TAMANOS.map(t=>votoDe(v,c.id,t.id)))).concat([f(v.enviadoAt), r.reinicios||0]);
   });
   const csv="﻿"+[cols].concat(rows).map(r=>r.map(q).join(",")).join("\r\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));

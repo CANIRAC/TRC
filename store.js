@@ -18,10 +18,11 @@ const LS = {
   acc: "canirac_accesos_v1",
   din: "canirac_dinamica_v1",
   dinCfg: "canirac_dinamica_cfg_v1",
+  dinNom: "canirac_dinamica_nominados_v1",
   dinUser: "canirac_dinamica_user_v1"
 };
 const ACC = "accesos"; // colección de solicitudes de acceso al catálogo
-const DIN = "dinamica"; // registros de la dinámica (Premio al Mérito Restaurantero)
+const DIN = "dinamica"; // registros de la dinámica (Premios al Mérito Restaurantero)
 
 // Modo demostración (?demo=1): solo en las páginas que lo permiten (dinámica y
 // panel). Todo se guarda en este navegador; nunca toca los datos reales.
@@ -416,7 +417,7 @@ export async function deleteAccess(uid) {
 }
 
 // ============================================================
-//  DINÁMICA (Premio al Mérito Restaurantero)
+//  DINÁMICA (Premios al Mérito Restaurantero)
 //  Un documento por cuenta de Google: dinamica/{uid}
 //  { email, nombre, restaurante, puesto, telefono, foto, estado,
 //    registro: null | {...},  voto: null | {...} }
@@ -428,7 +429,7 @@ const dinLocal = () => lget(LS.din, {});
 // pestaña se lanza un evento propio.
 const dinLocalSet = (all) => { lset(LS.din, all); window.dispatchEvent(new Event("canirac-din")); };
 const dinOnLocalChange = (fn) => {
-  const h = e => { if (!e || !e.key || e.key === LS.din || e.key === LS.dinCfg) fn(); };
+  const h = e => { if (!e || !e.key || e.key === LS.din || e.key === LS.dinCfg || e.key === LS.dinNom) fn(); };
   window.addEventListener("storage", h);
   window.addEventListener("canirac-din", h);
   return () => { window.removeEventListener("storage", h); window.removeEventListener("canirac-din", h); };
@@ -542,6 +543,24 @@ export async function dinSaveConfig(cfg) {
   const v = { registro: !!cfg.registro, votacion: !!cfg.votacion, updatedAt: Date.now() };
   if (_mode === "cloud") { await _fs.setDoc(_fs.doc(_db, "dinamicaConfig", "estado"), v); return true; }
   lset(LS.dinCfg, v); window.dispatchEvent(new Event("canirac-din"));
+  return true;
+}
+// Nominados por categoría con su tamaño: { cats: { idCategoria: [{ n, t }] } }. null = aún no se guardan.
+export function dinWatchNominados(cb) {
+  if (_mode === "cloud") {
+    return _fs.onSnapshot(_fs.doc(_db, "dinamicaConfig", "nominados"),
+      s => cb(s.exists() ? s.data() : null),
+      e => { console.warn("dinWatchNominados", e); cb(null); });
+  }
+  const emit = () => cb(lget(LS.dinNom, null));
+  emit();
+  return dinOnLocalChange(emit);
+}
+export async function dinSaveNominados(cats) {
+  await init();
+  const v = { cats, updatedAt: Date.now() };
+  if (_mode === "cloud") { await _fs.setDoc(_fs.doc(_db, "dinamicaConfig", "nominados"), v); return true; }
+  lset(LS.dinNom, v); window.dispatchEvent(new Event("canirac-din"));
   return true;
 }
 
